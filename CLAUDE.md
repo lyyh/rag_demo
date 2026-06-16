@@ -112,6 +112,20 @@ Operator → Vue Frontend → Gin API → Eino Pipeline:
 - **Conversations**: Multiple concurrent conversations per project per operator, each with full history
 - **No local GPU**: LLM and Embedding are both external cloud APIs — the Go backend is a pure orchestrator
 
+## Agent skills
+
+### Issue tracker
+
+Issues are tracked as local markdown files under `docs/issues/`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Five canonical roles used by the `triage` skill: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context repo — one `CONTEXT.md` at root + `docs/adr/`. See `docs/agents/domain.md`.
+
 ## Agent Work Style
 
 1、用户如果需要新增功能，先与用户详细讨论，明确用户需求，了解用户为何要添加该功能，想要实现什么效果，直到你最终明确因果链后，将你的理解回馈给用户，最后再讨论落地方案；
