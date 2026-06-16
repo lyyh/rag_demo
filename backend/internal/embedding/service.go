@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"rag-demo/backend/internal/domain"
@@ -29,7 +30,7 @@ type DashScopeClient struct {
 func NewDashScopeClient(apiKey, endpoint, model string, dimension int) *DashScopeClient {
 	return &DashScopeClient{
 		apiKey:    apiKey,
-		endpoint:  endpoint,
+		endpoint:  normalizeEmbeddingEndpoint(endpoint),
 		model:     model,
 		dimension: dimension,
 		http:      &http.Client{Timeout: 30 * time.Second},
@@ -42,12 +43,9 @@ func (c *DashScopeClient) EmbedText(ctx context.Context, text string) (domain.Ve
 	}
 
 	payload := dashScopeRequest{
-		Model: c.model,
-		Input: dashScopeInput{Texts: []string{text}},
-		Parameters: dashScopeParameters{
-			TextType:  "document",
-			Dimension: c.dimension,
-		},
+		Model:      c.model,
+		Input:      text,
+		Dimensions: c.dimension,
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {
@@ -75,38 +73,51 @@ func (c *DashScopeClient) EmbedText(ctx context.Context, text string) (domain.Ve
 	if err := json.NewDecoder(resp.Body).Decode(&decoded); err != nil {
 		return nil, err
 	}
-	if len(decoded.Output.Embeddings) == 0 {
+	embedding := decoded.firstEmbedding()
+	if len(embedding) == 0 {
 		return nil, errors.New("dashscope embedding response has no embeddings")
 	}
 
-	vector := make(domain.Vector, len(decoded.Output.Embeddings[0].Embedding))
-	for i, value := range decoded.Output.Embeddings[0].Embedding {
+	vector := make(domain.Vector, len(embedding))
+	for i, value := range embedding {
 		vector[i] = float32(value)
 	}
 	return vector, nil
 }
 
 type dashScopeRequest struct {
-	Model      string              `json:"model"`
-	Input      dashScopeInput      `json:"input"`
-	Parameters dashScopeParameters `json:"parameters"`
-}
-
-type dashScopeInput struct {
-	Texts []string `json:"texts"`
-}
-
-type dashScopeParameters struct {
-	TextType  string `json:"text_type"`
-	Dimension int    `json:"dimension,omitempty"`
+	Model      string `json:"model"`
+	Input      string `json:"input"`
+	Dimensions int    `json:"dimensions,omitempty"`
 }
 
 type dashScopeResponse struct {
+	Data []struct {
+		Embedding []float64 `json:"embedding"`
+	} `json:"data"`
 	Output struct {
 		Embeddings []struct {
 			Embedding []float64 `json:"embedding"`
 		} `json:"embeddings"`
 	} `json:"output"`
+}
+
+func (r dashScopeResponse) firstEmbedding() []float64 {
+	if len(r.Data) > 0 {
+		return r.Data[0].Embedding
+	}
+	if len(r.Output.Embeddings) > 0 {
+		return r.Output.Embeddings[0].Embedding
+	}
+	return nil
+}
+
+func normalizeEmbeddingEndpoint(endpoint string) string {
+	trimmed := strings.TrimRight(strings.TrimSpace(endpoint), "/")
+	if strings.HasSuffix(trimmed, "/compatible-mode/v1") {
+		return trimmed + "/embeddings"
+	}
+	return endpoint
 }
 
 type StaticService struct {

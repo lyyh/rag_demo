@@ -63,17 +63,34 @@ cd shared && npm run generate
 
 ```
 rag-demo/
-├── frontend/          # Vue 3 app
+├── frontend/              # Vue 3 app
 │   └── src/
-├── backend/           # Go API server
-│   ├── cmd/server/    # Entry point
-│   └── internal/      # Application packages
-├── shared/            # OpenAPI spec + generated types
-├── docs/adr/          # Architecture Decision Records
-├── CONTEXT.md         # Domain glossary
-├── CLAUDE.md          # This file
-└── AGENTS.md          # Repository guidelines
+├── backend/               # Go API server
+│   ├── cmd/server/        # Entry point
+│   └── internal/          # Application packages
+├── shared/                # OpenAPI spec + generated types
+├── docs/
+│   ├── adr/               # Architecture Decision Records
+│   ├── bugs/              # Bug reports —原始问题描述与复现路径
+│   └── issues/            # Issue spec —从 bug 或需求衍生的任务文档，包含背景、验收条件
+├── CONTEXT.md             # Domain glossary
+├── CLAUDE.md              # This file
+└── AGENTS.md              # Repository guidelines
 ```
+
+### Documentation Structure
+
+| Path | Content | Responsibility |
+|---|---|---|
+| `docs/adr/` | Architecture Decision Records | 长期有效的架构决策记录，不可删除 |
+| `docs/bugs/` | Bug reports (原始问题描述 + 复现路径) | 只记录 bug 的原始观察，不做任务拆解 |
+| `docs/issues/` | Issue specs (任务文档) | 从 bug 或需求衍生的正式任务定义，包含背景、因果链、验收条件；是 agent 可接单的 ready-for-agent 文档 |
+| `CONTEXT.md` | 领域术语表 | 统一定义"运营人员/管理员/项目/知识条目/对话沉淀/审核队列"等术语含义 |
+| `AGENTS.md` | Agent 行为约定 | agent 在仓库中的行为边界和协作规则 |
+
+- `docs/bugs/` 和 `docs/issues/` 的关系：一个 bug 报告可以衍生出多个 issue spec，每个 spec 对应一个可独立交付的 slice。issue spec 通过 `## Parent` 字段关联其来源 bug 报告。
+- **禁止**在根目录或 `docs/` 外创建临时工作目录（如 `.scratch/`）。临时草稿应放在 `docs/issues/` 下带 `-draft` 后缀，完成后去掉后缀。
+- `.scratch/` 被 `.gitignore` 忽略，仅用于本地临时试验，不提交任何代码。
 
 ### Request Flow
 

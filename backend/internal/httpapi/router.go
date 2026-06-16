@@ -275,7 +275,7 @@ func (h Handler) createConversation(c *gin.Context) {
 	}
 	title := strings.TrimSpace(req.Title)
 	if title == "" {
-		title = "新对话"
+		title = defaultConversationTitle
 	}
 
 	conversation, err := h.store.CreateConversation(c.Request.Context(), projectID, mustClaims(c).UserID, title)
@@ -321,8 +321,19 @@ func (h Handler) askQuestion(c *gin.Context) {
 	}
 
 	var req askQuestionRequest
-	if err := c.ShouldBindJSON(&req); err != nil || strings.TrimSpace(req.Content) == "" {
+	if err := c.ShouldBindJSON(&req); err != nil {
 		respondError(c, http.StatusBadRequest, "question content is required")
+		return
+	}
+	content := strings.TrimSpace(req.Content)
+	if content == "" {
+		respondError(c, http.StatusBadRequest, "question content is required")
+		return
+	}
+
+	conversation, err := h.store.FindConversation(c.Request.Context(), projectID, conversationID)
+	if err != nil {
+		respondError(c, http.StatusInternalServerError, "failed to load conversation")
 		return
 	}
 
@@ -330,14 +341,28 @@ func (h Handler) askQuestion(c *gin.Context) {
 		ProjectID:      projectID,
 		ConversationID: conversationID,
 		Role:           domain.MessageRoleOperator,
-		Content:        strings.TrimSpace(req.Content),
+		Content:        content,
 	})
 	if err != nil {
 		respondError(c, http.StatusInternalServerError, "failed to store question")
 		return
 	}
 
-	answer, err := h.rag.AnswerQuestion(c.Request.Context(), projectID, conversationID, req.Content)
+	if title, ok := conversationTitleUpdate(conversation.Title, content); ok {
+		err := h.store.UpdateConversationTitleIfCurrent(
+			c.Request.Context(),
+			projectID,
+			conversationID,
+			defaultConversationTitle,
+			title,
+		)
+		if err != nil {
+			respondError(c, http.StatusInternalServerError, "failed to update conversation title")
+			return
+		}
+	}
+
+	answer, err := h.rag.AnswerQuestion(c.Request.Context(), projectID, conversationID, content)
 	if err != nil {
 		respondError(c, upstreamStatus(err), err.Error())
 		return

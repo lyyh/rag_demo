@@ -29,9 +29,7 @@ type Config struct {
 }
 
 func Load() Config {
-	// Try .env in CWD, then one level up (i.e. backend/ -> repo root).
-	_ = godotenv.Load()
-	_ = godotenv.Load("../.env")
+	loadDotenv()
 
 	return Config{
 		HTTPAddr:              env("HTTP_ADDR", ":8080"),
@@ -45,11 +43,19 @@ func Load() Config {
 		DeepSeekBaseURL:       env("DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
 		DeepSeekModel:         env("DEEPSEEK_MODEL", "deepseek-chat"),
 		DashScopeAPIKey:       os.Getenv("DASHSCOPE_API_KEY"),
-		DashScopeEmbeddingURL: env("DASHSCOPE_EMBEDDING_URL", "https://dashscope.aliyuncs.com/api/v1/services/embeddings/text-embedding/text-embedding"),
+		DashScopeEmbeddingURL: env("DASHSCOPE_EMBEDDING_URL", "https://dashscope.aliyuncs.com/compatible-mode/v1/embeddings"),
 		EmbeddingModel:        env("EMBEDDING_MODEL", "text-embedding-v4"),
 		EmbeddingDimension:    intEnv("EMBEDDING_DIMENSION", 1024),
 		QAMaxDistance:         floatEnv("QA_MAX_DISTANCE", 0.35),
 		RetrievalLimit:        intEnv("RETRIEVAL_LIMIT", 5),
+	}
+}
+
+func loadDotenv() {
+	for _, path := range []string{".env", "backend/.env", "../.env", "../../.env"} {
+		if _, err := os.Stat(path); err == nil {
+			_ = godotenv.Load(path)
+		}
 	}
 }
 

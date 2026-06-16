@@ -196,6 +196,14 @@ textarea {
   font-size: 13px;
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
 .sidebar-panel,
 .chat-panel,
 .crystallization-panel,
@@ -252,10 +260,18 @@ textarea {
 
 .message-row {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   align-items: flex-start;
   margin-bottom: 12px;
+}
+
+.message-row.selectable {
+  grid-template-columns: 28px minmax(0, 1fr);
+}
+
+.message-select {
+  padding-top: 10px;
 }
 
 .message-row.assistant {

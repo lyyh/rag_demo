@@ -72,7 +72,7 @@ export class ApiClient {
     return this.request<Conversation[]>(`/projects/${projectID}/conversations`)
   }
 
-  createConversation(projectID: string, title: string) {
+  createConversation(projectID: string, title = '') {
     return this.request<Conversation>(`/projects/${projectID}/conversations`, {
       method: 'POST',
       body: { title }

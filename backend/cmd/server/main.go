@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
 	"rag-demo/backend/internal/auth"
@@ -18,6 +19,7 @@ import (
 
 func main() {
 	cfg := config.Load()
+	warnMissingModelKeys(cfg)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
@@ -52,5 +54,14 @@ func main() {
 	log.Printf("server listening on %s", cfg.HTTPAddr)
 	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatalf("listen: %v", err)
+	}
+}
+
+func warnMissingModelKeys(cfg config.Config) {
+	if strings.TrimSpace(cfg.DashScopeAPIKey) == "" {
+		log.Print("warning: DASHSCOPE_API_KEY is empty; question answering and Markdown document ingestion will fail until backend/.env or the process environment provides it")
+	}
+	if strings.TrimSpace(cfg.DeepSeekAPIKey) == "" {
+		log.Print("warning: DEEPSEEK_API_KEY is empty; question answering and conversation crystallization will fail until backend/.env or the process environment provides it")
 	}
 }

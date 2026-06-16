@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, MessageSquarePlus, RefreshCw, Send, Sparkles } from 'lucide-vue-next'
+import { Check, ListChecks, MessageSquarePlus, RefreshCw, Send, Sparkles, X } from 'lucide-vue-next'
 import { ElMessage } from 'element-plus'
 import { computed, onMounted, ref, watch } from 'vue'
 
@@ -17,6 +17,7 @@ const selectedConversationID = ref('')
 const selectedMessageIDs = ref<string[]>([])
 const question = ref('')
 const draft = ref<QAPair>({ question: '', answer: '' })
+const selectingMessages = ref(false)
 const loading = ref(false)
 const asking = ref(false)
 const drafting = ref(false)
@@ -35,6 +36,7 @@ watch(selectedProjectID, async (projectID) => {
   messages.value = []
   selectedConversationID.value = ''
   selectedMessageIDs.value = []
+  selectingMessages.value = false
   sources.value = []
   if (projectID) {
     await loadConversations()
@@ -44,6 +46,7 @@ watch(selectedProjectID, async (projectID) => {
 watch(selectedConversationID, async (conversationID) => {
   messages.value = []
   selectedMessageIDs.value = []
+  selectingMessages.value = false
   sources.value = []
   if (conversationID) {
     await loadMessages()
@@ -75,7 +78,7 @@ async function loadConversations() {
 async function createConversation() {
   if (!selectedProjectID.value) return
   try {
-    const conversation = await api.createConversation(selectedProjectID.value, `${selectedProject.value?.name ?? '项目'}对话`)
+    const conversation = await api.createConversation(selectedProjectID.value)
     conversations.value.unshift(conversation)
     selectedConversationID.value = conversation.id
   } catch (error) {
@@ -97,6 +100,7 @@ async function ask() {
     const response = await api.askQuestion(selectedProjectID.value, selectedConversationID.value, content)
     messages.value.push(response.question, response.answer)
     sources.value = response.sources
+    await loadConversations()
   } catch (error) {
     question.value = content
     ElMessage.error(readError(error, '问答失败'))
@@ -117,6 +121,16 @@ async function draftQAPair() {
   }
 }
 
+function startSelectingMessages() {
+  selectedMessageIDs.value = []
+  selectingMessages.value = true
+}
+
+function cancelSelectingMessages() {
+  selectedMessageIDs.value = []
+  selectingMessages.value = false
+}
+
 async function submitReviewItem() {
   if (!canSubmit.value) return
   submitting.value = true
@@ -124,6 +138,7 @@ async function submitReviewItem() {
     await api.submitReviewItem(selectedProjectID.value, selectedConversationID.value, draft.value)
     ElMessage.success('已提交审核')
     selectedMessageIDs.value = []
+    selectingMessages.value = false
     draft.value = { question: '', answer: '' }
   } catch (error) {
     ElMessage.error(readError(error, '提交审核失败'))
@@ -183,8 +198,14 @@ function readError(error: unknown, fallback: string) {
 
       <el-scrollbar class="message-list">
         <el-empty v-if="messages.length === 0" description="暂无对话" />
-        <div v-for="message in messages" :key="message.id" class="message-row" :class="message.role">
-          <el-checkbox v-model="selectedMessageIDs" :label="message.id" />
+        <div v-for="message in messages" :key="message.id" class="message-row" :class="[message.role, { selectable: selectingMessages }]">
+          <el-checkbox
+            v-if="selectingMessages"
+            v-model="selectedMessageIDs"
+            :value="message.id"
+            class="message-select"
+            aria-label="选择消息"
+          />
           <div class="message-bubble">
             <span>{{ message.role === 'operator' ? '运营人员' : '助手' }}</span>
             <p>{{ message.content }}</p>
@@ -209,9 +230,17 @@ function readError(error: unknown, fallback: string) {
       <div class="panel-header">
         <div>
           <h2>对话沉淀</h2>
-          <p>{{ selectedMessageIDs.length }} 条消息</p>
+          <p>{{ selectingMessages ? `${selectedMessageIDs.length} 条消息` : '未选择消息' }}</p>
         </div>
-        <el-button :icon="Sparkles" :loading="drafting" :disabled="!canDraft" @click="draftQAPair">生成</el-button>
+        <div class="header-actions">
+          <el-button v-if="!selectingMessages" :icon="ListChecks" :disabled="messages.length === 0" @click="startSelectingMessages">选择对话</el-button>
+          <template v-else>
+            <el-tooltip content="取消选择" placement="bottom">
+              <el-button :icon="X" circle @click="cancelSelectingMessages" />
+            </el-tooltip>
+            <el-button :icon="Sparkles" :loading="drafting" :disabled="!canDraft" @click="draftQAPair">生成</el-button>
+          </template>
+        </div>
       </div>
 
       <el-form label-position="top" class="qa-form">

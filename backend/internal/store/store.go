@@ -177,6 +177,17 @@ func (s *Store) FindConversation(ctx context.Context, projectID, conversationID 
 	return conversation, err
 }
 
+func (s *Store) UpdateConversationTitleIfCurrent(ctx context.Context, projectID, conversationID uuid.UUID, currentTitle, nextTitle string) error {
+	return s.db.WithContext(ctx).
+		Model(&domain.Conversation{}).
+		Where("project_id = ? AND id = ? AND title = ?", projectID, conversationID, currentTitle).
+		Updates(map[string]any{
+			"title":      nextTitle,
+			"updated_at": time.Now(),
+		}).
+		Error
+}
+
 func (s *Store) AppendMessage(ctx context.Context, message domain.ConversationMessage) (domain.ConversationMessage, error) {
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(&message).Error; err != nil {
