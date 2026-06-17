@@ -2,12 +2,21 @@
 
 首期实现项目隔离的基础 RAG 闭环：管理员维护项目、账号和 Markdown 文档；运营人员在项目内对话问答，并把有效对话沉淀成 Q&A；管理员审核通过后进入公共知识库。
 
+## 文档入口
+
+- Agent 协作规则：`AGENTS.md`
+- 产品需求：`docs/prd.md`
+- 领域术语：`CONTEXT.md`
+- 架构决策：`docs/adr/`
+- MVP 规格：`docs/specs/mvp_spec.md`
+- 使用说明：`docs/user-guide.md`
+
 ## 目录
 
 - `backend/`：Go + Gin + GORM API 服务
 - `frontend/`：Vue 3 + Vite + Element Plus 工作台
 - `shared/`：OpenAPI 契约和 TypeScript 类型
-- `mvp_spec.md`：MVP 边界
+- `docs/`：产品、架构、任务和使用文档
 
 ## 后端
 
@@ -42,4 +51,4 @@ npm install
 npm run generate
 ```
 
-`shared/types.ts` 是从 `shared/openapi.yaml` 生成的前端类型文件。当前仓库已放入一份可用版本，依赖恢复后可重新生成覆盖。
+`shared/types.ts` 从 `shared/openapi.yaml` 生成。当前仓库已放入一份可用版本，依赖恢复后可重新生成覆盖。

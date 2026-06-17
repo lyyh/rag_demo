@@ -1,4 +1,4 @@
-# Stabilize backend model service env loading
+# 稳定后端模型服务环境变量加载
 
 Labels: `ready-for-agent`, `bug`
 
@@ -6,21 +6,23 @@ Labels: `ready-for-agent`, `bug`
 
 `docs/bugs/bug_20260615.md`
 
-## What to build
+## 交付内容
 
-Make backend configuration loading stable so the server can read model service credentials from `backend/.env` regardless of whether it is started from the repository root, the backend directory, or the server entrypoint directory. After this slice, operator question answering, conversation crystallization, and Markdown document ingestion should no longer fail with missing DeepSeek or DashScope API key errors when those keys are present in `backend/.env`.
+让后端配置加载稳定读取模型服务凭证。无论服务从仓库根目录、`backend/` 目录还是 server 入口目录启动，只要 `backend/.env` 中存在配置，就能读取到 `DEEPSEEK_API_KEY` 和 `DASHSCOPE_API_KEY`。
 
-The fix must keep real environment variables higher priority than `.env` files, keep existing fallback defaults for local development, and avoid introducing a new configuration framework.
+完成后，运营人员问答、对话沉淀和 Markdown 文档入库不应再因为 `backend/.env` 中已存在 key 但运行时读取不到而报缺少 DeepSeek 或 DashScope API key。
 
-## Acceptance criteria
+修复必须保持真实环境变量优先级高于 `.env` 文件，保留现有本地开发 fallback 默认值，并且不引入新的配置框架。
 
-- [ ] Starting the backend from the repository root can read `DEEPSEEK_API_KEY` and `DASHSCOPE_API_KEY` from `backend/.env`.
-- [ ] Starting the backend from `backend/` can read the same keys from the local `.env`.
-- [ ] Existing process environment variables are not overwritten by values from `.env` files.
-- [ ] Missing model service keys are surfaced with clear startup diagnostics or logs, without blocking server startup.
-- [ ] Backend tests cover configuration loading from the supported working directories and environment variable precedence.
-- [ ] Existing backend tests pass.
+## 验收条件
 
-## Blocked by
+- [ ] 从仓库根目录启动后端时，可以从 `backend/.env` 读取 `DEEPSEEK_API_KEY` 和 `DASHSCOPE_API_KEY`。
+- [ ] 从 `backend/` 目录启动后端时，可以从本地 `.env` 读取同一组 key。
+- [ ] 已存在的进程环境变量不会被 `.env` 文件覆盖。
+- [ ] 模型服务 key 缺失时，启动诊断或日志足够清晰，但不阻塞服务启动。
+- [ ] 后端测试覆盖不同工作目录下的配置加载和环境变量优先级。
+- [ ] 现有后端测试通过。
 
-None - can start immediately.
+## 阻塞项
+
+无，可以直接开始。

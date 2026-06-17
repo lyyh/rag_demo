@@ -1,75 +1,61 @@
-# PRD: 文档目录结构规范化
+# 文档目录结构规范化
 
 Labels: `ready-for-agent`
 
-## Problem Statement
+## Parent
 
-项目文档目录存在职责重叠与边界模糊的问题。`.scratch/` 和 `docs/issues/` 两个目录都承载着「从 bug 衍生出的任务拆解」功能，但没有明确的区分规则。例如 `bug_20260615` 的子任务拆分放在了 `.scratch/`，而语义类似的 `bug_20260616` 的衍生任务放在了 `docs/issues/`，导致 agent 和开发者无法确定新任务应该放在哪个目录。
+无。
 
-同时，`.scratch/` 未被 `.gitignore` 忽略，每次执行 `git status` 都会出现 `?? .scratch/` 的噪音。该目录的名称含义为「临时草稿」，但其中的文件（`001-stabilize-backend-env-loading.md`、`002-generate-empty-conversation-title-from-first-question.md`）是结构化的、可执行的 task spec，与「临时」语义矛盾。
+## 问题陈述
 
-此外，`docs/` 下的各子目录（`adr/`、`bugs/`、`issues/`、`ai_coding/`、`ideas/`）在 CLAUDE.md 中没有职责说明，新加入的成员或 agent 无法快速理解每个目录应该放什么、禁止放什么。
+项目文档目录存在职责重叠与边界模糊的问题。历史上，临时目录和 `docs/issues/` 都曾承载“从 bug 衍生出的任务拆解”功能，但没有明确区分规则，导致 agent 和开发者无法确定新任务应该放在哪个目录。
 
-## Solution
+同时，临时目录如果没有被忽略，会在 `git status` 中产生噪音；如果其中保存结构化、可执行的 task spec，也会和“临时”语义冲突。
 
-**Consolidation（合并）+ Codification（成文化）。**
+此外，`docs/` 下的各子目录需要明确职责边界。新加入的成员或 agent 应能快速理解每个目录应该放什么、禁止放什么。
 
-- 将 `.scratch/bug_20260615/` 下的两个结构化 task spec 迁移到 `docs/issues/`，保持统一的 issue spec 存放位置。
-- 删除 `.scratch/` 目录，将其加入 `.gitignore`，避免再次出现未被跟踪的临时目录噪声。
-- 在 CLAUDE.md 中明确 `docs/` 下每个子目录的职责边界、文件生命周期、以及目录间的关联关系，确保 agent 和开发者有一致的存放预期。
+## 解决方案
 
-## User Stories
+采用 Consolidation（合并）+ Codification（成文化）：
 
-1. As a **developer or agent**, I want to know exactly which directory a new task document should go into, so that I don't have to guess or create duplicate structure.
-2. As a **developer or agent**, I want bug reports (`docs/bugs/`) to only contain raw problem descriptions and reproduction steps, so that I can quickly verify the problem without reading task decomposition.
-3. As a **developer or agent**, I want task specs (`docs/issues/`) to contain the full context, causal chain, and acceptance criteria derived from a bug or feature request, so that I can pick up a ready-for-agent task and execute it independently.
-4. As a **developer or agent**, I want the parent-child relationship between a bug report and its derived issue specs to be explicit (via a `## Parent` field), so that I can trace the origin of any task.
-5. As a **developer**, I want `.scratch/` to be gitignored so that I never see untracked scratch files in `git status`.
-6. As a **developer**, I want to know that scratch/temporary work belongs under `docs/` (as `xxx-draft.md`) rather than at the repo root or outside `docs/`, so that the repo root stays clean.
-7. As a **project maintainer**, I want the directory layout in CLAUDE.md to reflect all active `docs/` subdirectories with their responsibilities, so that onboarding new contributors is self-service.
-8. As a **developer reviewing the directory structure**, I want dormant or legacy directories (`docs/ai_coding/`, `docs/ideas/`) to be either cleaned up or have their purpose documented, so that I don't wonder whether they are still in use.
+- 结构化 task spec 统一迁移到 `docs/issues/`。
+- 禁止在根目录创建临时工作目录；草稿放在 `docs/` 下并使用 `-draft` 后缀。
+- 在主入口文档中说明 `docs/` 下每个子目录的职责边界、文件生命周期和目录间关系。
 
-## Implementation Decisions
+## 用户故事
 
-- **Consolidation target**: All structured task specs derived from bugs go into `docs/issues/`. No other directory in the repo should contain task-level specification documents.
+1. 作为开发者或 agent，我希望知道新任务文档应该放在哪个目录，从而不需要猜测或创建重复结构。
+2. 作为开发者或 agent，我希望 bug 报告只包含原始问题描述和复现路径，从而能快速验证问题。
+3. 作为开发者或 agent，我希望 task spec 包含从 bug 或需求衍生出的完整上下文、因果链和验收条件，从而能独立执行。
+4. 作为开发者或 agent，我希望 bug 报告和衍生 issue spec 的父子关系通过 `## Parent` 明确记录，从而能追溯任务来源。
+5. 作为开发者，我希望临时目录不会污染 `git status`。
+6. 作为开发者，我希望临时草稿只放在 `docs/` 下并使用 `-draft` 后缀，从而保持仓库根目录整洁。
+7. 作为项目维护者，我希望主入口文档反映所有活跃 `docs/` 子目录及其职责，从而降低新成员上手成本。
+8. 作为维护者，我希望历史或低频目录有明确用途说明，从而知道是否仍然保留。
 
-- **`docs/bugs/` responsibility boundary**: Bug reports are the **source of truth for the problem observation** — reproduction steps, error messages, screenshots, environment. They do **not** contain task decomposition, acceptance criteria, or implementation plans. The line is: a bug report answers "what is wrong", an issue spec answers "what needs to be built to fix it".
+## 实施决策
 
-- **`docs/issues/` document structure**: Every issue spec follows a consistent structure:
-  - `## Parent` — link to the source bug report (if applicable)
-  - `## What to build` — causal chain and scope
-  - `## Acceptance criteria` — checkable conditions
-  - `## Blocked by` — dependencies
-  - Labels line (e.g. `Labels: ready-for-agent`)
+- 合并目标：所有结构化任务说明都放入 `docs/issues/`，仓库中不再使用其他目录承载任务级 spec。
+- `docs/bugs/` 职责边界：bug 报告是问题观察的事实源，只记录复现路径、错误消息、截图、环境等证据，不写任务拆解、验收条件或解决方案。
+- `docs/issues/` 文档结构：每个 issue spec 包含 `## Parent`、交付内容、验收条件和阻塞项。
+- 临时工作约定：临时草稿只允许放在 `docs/` 下，并使用 `-draft` 后缀；稳定后移除后缀。
+- 文档更新：主入口文档列出 `docs/` 子目录职责，并说明 `docs/bugs/` 与 `docs/issues/` 的关系。
+- 历史目录：`docs/ai_coding/` 和 `docs/ideas/` 保留，但不作为产品、架构或任务事实源。
+- 代码边界：本任务只涉及文档和仓库卫生，不修改 Go、Vue 或 API 行为。
 
-- **Temporary work convention**: Temporary/scratch work is permitted only inside `docs/` as files with a `-draft` suffix (e.g. `docs/issues/xxx-draft.md`). Once the draft is stable, the `-draft` suffix is removed. Directories named `.scratch/`, `tmp/`, `scratch/` or similar at the repo root are **prohibited**.
+## 验证决策
 
-- **`.gitignore` change**: Added `.scratch/` entry — any future misuse will be silent in git status.
+- 不新增测试 seam；本任务不改业务代码。
+- 手工验证目录结构、路径引用和主入口文档渲染。
+- 不新增 issue 模板、lint、CI 或 commit hook。
 
-- **CLAUDE.md documentation update**:
-  - Directory layout table now includes all `docs/` subdirectories with one-line responsibilities
-  - New "Documentation Structure" section enumerates each path, its content, its lifecycle, and the relationship between `docs/bugs/` and `docs/issues/`
-  - Explicit prohibition of scratch directories outside `docs/`
+## 不做的事
 
-- **`docs/ai_coding/` and `docs/ideas/`**: Kept in place but noted as legacy/dormant. Not cleaned up in this PRD — left for a future housekeeping pass if needed.
+- 不清理 `docs/ai_coding/` 和 `docs/ideas/` 的既有内容。
+- 不新增 issue 模板或文档 lint 规则。
+- 不迁移现有代码或测试。
+- 不做任何产品功能开发。
 
-- **No code changes**: This PRD touches only documentation and `.gitignore`. No Go, Vue, or API changes.
+## 补充说明
 
-## Testing Decisions
-
-- **No code changes → no new testing seams.** The restructuring touches only documentation and `.gitignore`.
-- **Verification**: `git status` no longer shows `.scratch/`. `docs/issues/` contains the three expected issue spec files. CLAUDE.md renders the directory layout correctly.
-- **Prior art**: The existing CLAUDE.md directory layout section serves as the precedent — we are extending it, not replacing its style.
-
-## Out of Scope
-
-- **Cleaning up `docs/ai_coding/` and `docs/ideas/`**: These directories predate this PRD and are not part of the `.scratch/` vs `docs/issues/` conflict. A future PRD may address them.
-- **Adding an issue template or lint rule**: This PRD establishes the convention but does not add CI checks or commit hooks.
-- **Migrating existing code or tests**: Zero code changes.
-- **Any feature development**: This is purely a documentation and repository hygiene task.
-
-## Further Notes
-
-- This restructure was triggered by a code review session where the agent noticed `.scratch/` appearing in `git status` and could not determine whether to put new task specs there or in `docs/issues/`.
-- The parent field convention (`## Parent`) was already used in the migrated `issue_20260616_dashscope_and_crystallization.md` and retroactively applied to the two newly-created issue specs from `bug_20260615`.
-- The `.scratch/` name itself was a smell — it is the kind of catch-all directory that accumulates stale content. The gitignore + prohibition combo prevents it from recurring.
+该规范化来自一次代码审查中暴露的目录职责混乱问题。`## Parent` 字段约定已经用于 bug 衍生 issue，后续保持该约定。

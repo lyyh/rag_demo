@@ -1,4 +1,4 @@
-# Generate empty conversation titles from the first question
+# 根据首个问题生成空对话标题
 
 Labels: `ready-for-agent`, `bug`
 
@@ -6,22 +6,22 @@ Labels: `ready-for-agent`, `bug`
 
 `docs/bugs/bug_20260615.md`
 
-## What to build
+## 交付内容
 
-Change the conversation creation flow so new conversations are not given repeated project-derived titles by the frontend. A newly created conversation should use the backend's empty-conversation placeholder for display, and once the operator sends the first question, the conversation title should be updated to a deterministic summary of that question.
+调整对话创建流程，避免前端为新对话写入重复的项目派生标题。新建对话应先使用后端的空对话占位标题展示；当运营人员发送第一条问题后，再把对话标题更新为该问题的确定性摘要。
 
-The first version should not call the LLM for title generation. Use a deterministic cleanup and truncation rule so title generation adds no external model dependency, latency, or cost. Once the question is sent, the workspace should refresh the conversation list so the operator sees the new title and the updated ordering.
+首期不调用 LLM 生成标题。标题生成使用确定性的清洗和截断规则，避免引入新的外部模型依赖、延迟或成本。问题发送成功后，工作台需要刷新对话列表，让运营人员看到新标题和更新后的排序。
 
-## Acceptance criteria
+## 验收条件
 
-- [ ] Creating multiple conversations in the same project no longer stores repeated project-derived titles from the frontend.
-- [ ] A newly created empty conversation displays the backend placeholder title until the operator asks the first question.
-- [ ] Sending the first operator question updates the conversation title to a cleaned, truncated summary of that question.
-- [ ] Sending later messages does not overwrite a conversation title that has already moved past the placeholder.
-- [ ] After a successful question response, the workspace refreshes the conversation list without losing the selected conversation.
-- [ ] Backend tests cover placeholder creation, first-question title update, non-placeholder preservation, whitespace cleanup, and long-question truncation.
-- [ ] Existing backend and frontend checks relevant to this flow pass.
+- [ ] 在同一项目中连续创建多个对话时，前端不再存储重复的项目派生标题。
+- [ ] 新建空对话在运营人员提问前显示后端占位标题。
+- [ ] 发送第一条运营人员问题后，对话标题更新为该问题清洗、截断后的摘要。
+- [ ] 后续消息不会覆盖已经脱离占位状态的对话标题。
+- [ ] 问答请求成功后，工作台刷新对话列表且不丢失当前选中的对话。
+- [ ] 后端测试覆盖占位标题创建、首个问题更新标题、非占位标题保留、空白清洗和长问题截断。
+- [ ] 该流程相关的后端和前端现有检查通过。
 
-## Blocked by
+## 阻塞项
 
-None - can start immediately.
+无，可以直接开始。

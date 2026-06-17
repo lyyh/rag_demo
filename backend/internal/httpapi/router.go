@@ -11,6 +11,7 @@ import (
 	"gorm.io/gorm"
 
 	"rag-demo/backend/internal/auth"
+	"rag-demo/backend/internal/conversation"
 	"rag-demo/backend/internal/domain"
 	"rag-demo/backend/internal/embedding"
 	"rag-demo/backend/internal/knowledge"
@@ -23,20 +24,20 @@ import (
 const claimsKey = "claims"
 
 type Handler struct {
-	store     *store.Store
-	tokens    auth.TokenService
-	embedding embedding.Service
-	rag       *rag.Service
-	review    *review.Service
+	store        *store.Store
+	tokens       auth.TokenService
+	knowledge    *knowledge.IngestionService
+	conversation *conversation.Service
+	review       *review.Service
 }
 
 func NewRouter(store *store.Store, tokens auth.TokenService, embedding embedding.Service, ragService *rag.Service, reviewService *review.Service) http.Handler {
 	handler := Handler{
-		store:     store,
-		tokens:    tokens,
-		embedding: embedding,
-		rag:       ragService,
-		review:    reviewService,
+		store:        store,
+		tokens:       tokens,
+		knowledge:    knowledge.NewIngestionService(store, embedding, 1600),
+		conversation: conversation.NewService(store, ragService),
+		review:       reviewService,
 	}
 
 	router := gin.Default()
@@ -209,10 +210,6 @@ func (h Handler) uploadDocument(c *gin.Context) {
 		respondError(c, http.StatusBadRequest, "file is required")
 		return
 	}
-	if err := knowledge.ValidateMarkdownFileName(fileHeader.Filename); err != nil {
-		respondError(c, http.StatusBadRequest, err.Error())
-		return
-	}
 
 	file, err := fileHeader.Open()
 	if err != nil {
@@ -227,39 +224,22 @@ func (h Handler) uploadDocument(c *gin.Context) {
 		return
 	}
 
-	chunks, err := knowledge.SplitMarkdown(string(content), 1600)
+	result, err := h.knowledge.IngestMarkdown(c.Request.Context(), projectID, mustClaims(c).UserID, fileHeader.Filename, content)
 	if err != nil {
-		respondError(c, http.StatusBadRequest, err.Error())
-		return
-	}
-
-	documentChunks := make([]domain.DocumentChunk, 0, len(chunks))
-	for _, chunk := range chunks {
-		vector, err := h.embedding.EmbedText(c.Request.Context(), chunk.Content)
-		if err != nil {
+		var embeddingErr knowledge.EmbeddingError
+		if errors.As(err, &embeddingErr) {
 			respondError(c, http.StatusBadGateway, "failed to embed document chunk: "+err.Error())
 			return
 		}
-		documentChunks = append(documentChunks, domain.DocumentChunk{
-			ProjectID: projectID,
-			Ordinal:   chunk.Ordinal,
-			Content:   chunk.Content,
-			Embedding: vector,
-		})
-	}
-
-	document, err := h.store.CreateDocumentWithChunks(c.Request.Context(), domain.Document{
-		ProjectID:   projectID,
-		FileName:    fileHeader.Filename,
-		ContentHash: knowledge.HashContent(content),
-		CreatedByID: mustClaims(c).UserID,
-	}, documentChunks)
-	if err != nil {
+		if errors.Is(err, knowledge.ErrUnsupportedDocumentFormat) || errors.Is(err, knowledge.ErrEmptyDocument) {
+			respondError(c, http.StatusBadRequest, err.Error())
+			return
+		}
 		respondError(c, http.StatusInternalServerError, "failed to store document")
 		return
 	}
 
-	c.JSON(http.StatusCreated, uploadDocumentResponse{Document: document, ChunkCount: len(documentChunks)})
+	c.JSON(http.StatusCreated, uploadDocumentResponse{Document: result.Document, ChunkCount: result.ChunkCount})
 }
 
 func (h Handler) createConversation(c *gin.Context) {
@@ -275,7 +255,7 @@ func (h Handler) createConversation(c *gin.Context) {
 	}
 	title := strings.TrimSpace(req.Title)
 	if title == "" {
-		title = defaultConversationTitle
+		title = conversation.DefaultTitle
 	}
 
 	conversation, err := h.store.CreateConversation(c.Request.Context(), projectID, mustClaims(c).UserID, title)
@@ -331,44 +311,13 @@ func (h Handler) askQuestion(c *gin.Context) {
 		return
 	}
 
-	conversation, err := h.store.FindConversation(c.Request.Context(), projectID, conversationID)
-	if err != nil {
-		respondError(c, http.StatusInternalServerError, "failed to load conversation")
-		return
-	}
-
-	operatorMessage, err := h.store.AppendMessage(c.Request.Context(), domain.ConversationMessage{
-		ProjectID:      projectID,
-		ConversationID: conversationID,
-		Role:           domain.MessageRoleOperator,
-		Content:        content,
-	})
-	if err != nil {
-		respondError(c, http.StatusInternalServerError, "failed to store question")
-		return
-	}
-
-	if title, ok := conversationTitleUpdate(conversation.Title, content); ok {
-		err := h.store.UpdateConversationTitleIfCurrent(
-			c.Request.Context(),
-			projectID,
-			conversationID,
-			defaultConversationTitle,
-			title,
-		)
-		if err != nil {
-			respondError(c, http.StatusInternalServerError, "failed to update conversation title")
-			return
-		}
-	}
-
-	answer, err := h.rag.AnswerQuestion(c.Request.Context(), projectID, conversationID, content)
+	answer, err := h.conversation.Ask(c.Request.Context(), projectID, conversationID, content)
 	if err != nil {
 		respondError(c, upstreamStatus(err), err.Error())
 		return
 	}
 
-	c.JSON(http.StatusCreated, askQuestionResponse{Question: operatorMessage, Answer: answer.Message, Sources: answer.Sources})
+	c.JSON(http.StatusCreated, askQuestionResponse{Question: answer.Question, Answer: answer.Answer, Sources: answer.Sources})
 }
 
 func (h Handler) draftCrystallization(c *gin.Context) {

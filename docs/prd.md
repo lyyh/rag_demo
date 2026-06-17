@@ -183,15 +183,16 @@
 
 | ADR | 决策 |
 |---|---|
-| [0001](docs/adr/0001-pgvector-for-vector-storage.md) | pgvector 统一向量+关系存储 |
-| [0002](docs/adr/0002-go-gin-eino-backend.md) | Go + Gin + Eino + GORM 技术栈 |
-| [0003](docs/adr/0003-simple-rag-v1-agentic-v2.md) | 首期基础 RAG，Agentic RAG 规划到二期 |
+| [ADR-001](adr/ADR-001-pgvector-for-vector-storage.md) | pgvector 统一向量+关系存储 |
+| [ADR-002](adr/ADR-002-go-gin-eino-backend.md) | Go + Gin + Eino + GORM 技术栈 |
+| [ADR-003](adr/ADR-003-simple-rag-v1-agentic-v2.md) | 首期基础 RAG，Agentic RAG 规划到二期 |
+| [ADR-004](adr/ADR-004-documentation-structure-and-language.md) | 文档结构与语言规范 |
 
 ### 5.3 数据模型
 
 ```
 Project (项目)
-  ├── User (用户, 含 role + project_id)
+  ├── User (账号, 含 role + project_id)
   ├── Document (上传文档)
   │     └── DocumentChunk (文档块, 含 1024维 embedding)
   ├── KnowledgeEntry (知识条目/Q&A, 含 1024维 embedding)
@@ -344,3 +345,11 @@ Operator → Vue Frontend → Gin API → Eino Pipeline:
 | 文档块 (Document Chunk) | Markdown 文档切分后的文本块，直接 embedding 入库 |
 | 对话沉淀 (Conversation Crystallization) | 从对话消息中通过 LLM 提取 Q&A 的过程 |
 | 审核队列 (Review Queue) | 运营人员提交的 Q&A 等待管理员审核的列表 |
+
+---
+
+## 12. Change Log
+
+| 日期 | 变更 | 原因 |
+|---|---|---|
+| 2026-06-16 | 初始化 MVP 产品需求事实源，并补充 ADR 链接 | MVP 完成后进入长期维护，需要稳定 PRD 入口 |

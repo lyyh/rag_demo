@@ -1,10 +1,12 @@
 # 修复 DashScope embedding 404 与对话沉淀流程缺失
 
+Labels: `ready-for-agent`, `bug`
+
 ## Parent
 
 `docs/bugs/bug_20260616.md`
 
-## What to build
+## 交付内容
 
 修复 2026-06-16 页面反馈中的前端和管理端问题，使运营人员和管理员可以完整使用当前 RAG 首期链路：
 
@@ -16,7 +18,7 @@
 
 本 issue 不改变既有架构决策：继续使用 DeepSeek 作为 LLM、DashScope `text-embedding-v4` 作为 embedding 服务、PostgreSQL + pgvector 存储向量与关系数据、Go/Gin/Eino/GORM 后端栈、Vue 3 前端栈。
 
-## Acceptance criteria
+## 验收条件
 
 - [ ] 在有效 DashScope 配置下，运营人员发送问题不再出现 `dashscope embedding failed: status 404`，页面能展示 AI 回答和来源。
 - [ ] 在有效 DashScope 配置下，管理员上传 Markdown 文档不再出现 `failed to embed document chunk: dashscope embedding failed: status 404`，上传成功后生成的文档块可参与检索。
@@ -30,6 +32,6 @@
 - [ ] 后端测试通过：`go test ./...`。
 - [ ] 前端构建或测试通过：至少执行 `npm run build` 或项目现有等价校验。
 
-## Blocked by
+## 阻塞项
 
-None - can start immediately
+无，可以直接开始。

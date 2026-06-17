@@ -10,19 +10,26 @@ import (
 	"rag-demo/backend/internal/domain"
 	"rag-demo/backend/internal/embedding"
 	"rag-demo/backend/internal/llm"
-	"rag-demo/backend/internal/store"
 )
 
 var ErrEmptyQAPair = errors.New("question and answer are required")
 var ErrSelectedMessagesNotFound = errors.New("selected messages were not found in this conversation")
 
 type Service struct {
-	store     *store.Store
+	store     Store
 	embedding embedding.Service
 	llm       llm.Service
 }
 
-func NewService(store *store.Store, embedding embedding.Service, llm llm.Service) *Service {
+type Store interface {
+	FindMessagesByIDs(ctx context.Context, projectID, conversationID uuid.UUID, ids []uuid.UUID) ([]domain.ConversationMessage, error)
+	CreateReviewItem(ctx context.Context, item domain.ReviewItem) (domain.ReviewItem, error)
+	FindReviewItem(ctx context.Context, id uuid.UUID) (domain.ReviewItem, error)
+	ApproveReviewItem(ctx context.Context, itemID, adminID uuid.UUID, embedding domain.Vector) (domain.ReviewItem, domain.KnowledgeEntry, error)
+	RejectReviewItem(ctx context.Context, itemID, adminID uuid.UUID, reason string) (domain.ReviewItem, error)
+}
+
+func NewService(store Store, embedding embedding.Service, llm llm.Service) *Service {
 	return &Service{store: store, embedding: embedding, llm: llm}
 }
 
