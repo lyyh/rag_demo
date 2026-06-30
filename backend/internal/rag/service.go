@@ -47,11 +47,13 @@ func NewService(store Store, embedding embedding.Service, llm llm.Service, qaMax
 }
 
 func (s *Service) GenerateAnswer(ctx context.Context, projectID uuid.UUID, question string) (Answer, error) {
+	// 向量化
 	queryEmbedding, err := s.embedding.EmbedText(ctx, question)
 	if err != nil {
 		return Answer{}, err
 	}
 
+	// 分层检索
 	sources, err := s.retrieveSources(ctx, projectID, queryEmbedding)
 	if err != nil {
 		return Answer{}, err

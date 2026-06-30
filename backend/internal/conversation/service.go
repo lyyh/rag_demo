@@ -41,12 +41,15 @@ func NewService(store Store, generator AnswerGenerator) *Service {
 	return &Service{store: store, generator: generator}
 }
 
+// 提问 handler
 func (s *Service) Ask(ctx context.Context, projectID, conversationID uuid.UUID, question string) (Answer, error) {
+	// 1. 找到历史对话
 	conversation, err := s.store.FindConversation(ctx, projectID, conversationID)
 	if err != nil {
 		return Answer{}, err
 	}
 
+	// 2. 保存用户消息到 DB
 	operatorMessage, err := s.store.AppendMessage(ctx, domain.ConversationMessage{
 		ProjectID:      projectID,
 		ConversationID: conversationID,
@@ -57,12 +60,14 @@ func (s *Service) Ask(ctx context.Context, projectID, conversationID uuid.UUID, 
 		return Answer{}, err
 	}
 
+	// 3. 更新对话标题（首次提问自动取前40字符）
 	if title, ok := titleUpdate(conversation.Title, question); ok {
 		if err := s.store.UpdateConversationTitleIfCurrent(ctx, projectID, conversationID, DefaultTitle, title); err != nil {
 			return Answer{}, err
 		}
 	}
 
+	// 4. 构建回答
 	generated, err := s.generator.GenerateAnswer(ctx, projectID, question)
 	if err != nil {
 		return Answer{}, err
