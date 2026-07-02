@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -25,15 +26,21 @@ const claimsKey = "claims"
 
 type Handler struct {
 	store        *store.Store
+	traceStore   traceStore
 	tokens       auth.TokenService
 	knowledge    *knowledge.IngestionService
 	conversation *conversation.Service
 	review       *review.Service
 }
 
+type traceStore interface {
+	FindRetrievalTraceByAssistantMessage(ctx context.Context, assistantMessageID uuid.UUID) (domain.RetrievalTrace, error)
+}
+
 func NewRouter(store *store.Store, tokens auth.TokenService, embedding embedding.Service, ragService *rag.Service, reviewService *review.Service) http.Handler {
 	handler := Handler{
 		store:        store,
+		traceStore:   store,
 		tokens:       tokens,
 		knowledge:    knowledge.NewIngestionService(store, embedding, 1600),
 		conversation: conversation.NewService(store, ragService),
@@ -66,6 +73,7 @@ func NewRouter(store *store.Store, tokens auth.TokenService, embedding embedding
 	admin.GET("/review-items", handler.listReviewItems)
 	admin.POST("/review-items/:reviewItemID/approve", handler.approveReviewItem)
 	admin.POST("/review-items/:reviewItemID/reject", handler.rejectReviewItem)
+	admin.GET("/retrieval-traces/:assistantMessageID", handler.getRetrievalTrace)
 
 	return router
 }
@@ -421,6 +429,25 @@ func (h Handler) rejectReviewItem(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, item)
+}
+
+func (h Handler) getRetrievalTrace(c *gin.Context) {
+	assistantMessageID, ok := parseParamUUID(c, "assistantMessageID")
+	if !ok {
+		return
+	}
+
+	trace, err := h.traceStore.FindRetrievalTraceByAssistantMessage(c.Request.Context(), assistantMessageID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			respondError(c, http.StatusNotFound, "retrieval trace not found")
+			return
+		}
+		respondError(c, http.StatusInternalServerError, "failed to load retrieval trace")
+		return
+	}
+
+	c.JSON(http.StatusOK, trace)
 }
 
 func (h Handler) listKnowledgeEntries(c *gin.Context) {

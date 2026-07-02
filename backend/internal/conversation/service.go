@@ -19,11 +19,13 @@ const (
 type Store interface {
 	FindConversation(ctx context.Context, projectID, conversationID uuid.UUID) (domain.Conversation, error)
 	AppendMessage(ctx context.Context, message domain.ConversationMessage) (domain.ConversationMessage, error)
+	AppendMessageWithTrace(ctx context.Context, message domain.ConversationMessage, trace domain.RetrievalTrace) (domain.ConversationMessage, error)
+	ListMessages(ctx context.Context, projectID, conversationID uuid.UUID) ([]domain.ConversationMessage, error)
 	UpdateConversationTitleIfCurrent(ctx context.Context, projectID, conversationID uuid.UUID, currentTitle, nextTitle string) error
 }
 
 type AnswerGenerator interface {
-	GenerateAnswer(ctx context.Context, projectID uuid.UUID, question string) (rag.Answer, error)
+	GenerateAnswer(ctx context.Context, projectID uuid.UUID, question string, recentMessages []domain.ConversationMessage) (rag.Answer, error)
 }
 
 type Service struct {
@@ -49,6 +51,11 @@ func (s *Service) Ask(ctx context.Context, projectID, conversationID uuid.UUID, 
 		return Answer{}, err
 	}
 
+	recentMessages, err := s.store.ListMessages(ctx, projectID, conversationID)
+	if err != nil {
+		return Answer{}, err
+	}
+
 	// 2. 保存用户消息到 DB
 	operatorMessage, err := s.store.AppendMessage(ctx, domain.ConversationMessage{
 		ProjectID:      projectID,
@@ -68,17 +75,17 @@ func (s *Service) Ask(ctx context.Context, projectID, conversationID uuid.UUID, 
 	}
 
 	// 4. 构建回答
-	generated, err := s.generator.GenerateAnswer(ctx, projectID, question)
+	generated, err := s.generator.GenerateAnswer(ctx, projectID, question, recentMessages)
 	if err != nil {
 		return Answer{}, err
 	}
 
-	assistantMessage, err := s.store.AppendMessage(ctx, domain.ConversationMessage{
+	assistantMessage, err := s.store.AppendMessageWithTrace(ctx, domain.ConversationMessage{
 		ProjectID:      projectID,
 		ConversationID: conversationID,
 		Role:           domain.MessageRoleAssistant,
 		Content:        generated.Text,
-	})
+	}, generated.RetrievalTrace)
 	if err != nil {
 		return Answer{}, err
 	}

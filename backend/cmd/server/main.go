@@ -40,9 +40,19 @@ func main() {
 		cfg.EmbeddingModel,
 		cfg.EmbeddingDimension,
 	)
-	llmClient := llm.NewDeepSeekClient(cfg.DeepSeekAPIKey, cfg.DeepSeekBaseURL, cfg.DeepSeekModel)
+	llmClient := llm.NewDeepSeekClientWithRewrite(
+		cfg.DeepSeekAPIKey,
+		cfg.DeepSeekBaseURL,
+		cfg.DeepSeekModel,
+		cfg.QueryRewriteModel,
+		cfg.QueryRewriteTimeout,
+	)
 	tokenService := auth.NewTokenService(cfg.JWTSecret, cfg.JWTIssuer, cfg.JWTTTL)
-	ragService := rag.NewService(repository, embeddingClient, llmClient, cfg.QAMaxDistance, cfg.RetrievalLimit)
+	ragService := rag.NewServiceWithOptions(repository, embeddingClient, llmClient, rag.Options{
+		QAMaxDistance:       cfg.QAMaxDistance,
+		RetrievalLimit:      cfg.RetrievalLimit,
+		QueryRewriteEnabled: cfg.QueryRewriteEnabled,
+	})
 	reviewService := review.NewService(repository, embeddingClient, llmClient)
 
 	server := http.Server{

@@ -33,6 +33,42 @@ go run ./cmd/server/
 
 环境变量见 `.env.example`。PostgreSQL 需要启用 `pgvector` 扩展；服务启动时会执行 `CREATE EXTENSION IF NOT EXISTS vector`。
 
+### Query 改写配置
+
+二期检索 Query 改写用于提升口语化、指代、多意图问题的召回质量。详细边界见 `docs/specs/query-rewrite.md`。
+
+默认配置：
+
+```bash
+QUERY_REWRITE_ENABLED=true
+QUERY_REWRITE_MODEL=deepseek-chat
+QUERY_REWRITE_TIMEOUT_SECONDS=5
+```
+
+- `QUERY_REWRITE_ENABLED=false` 时回退到原始问题单查询检索。
+- `QUERY_REWRITE_MODEL` 未配置时沿用 `DEEPSEEK_MODEL`。
+- Query 改写失败、超时或返回非法 JSON 时，问答流程不中断，自动降级到原始问题检索。
+- Query 改写结果和 `retrieval_trace` 会对凭据类敏感信息脱敏。
+- Query 改写不对运营人员展示，不改变公共知识库写入规则；公共知识库仍只由管理员上传文档和审核通过的知识条目组成。
+- 二期第一版不引入 BM25、reranker、Agentic RAG、GraphRAG 或 Multi-Agent。
+
+管理员排障入口：
+
+```text
+GET /api/admin/retrieval-traces/{assistantMessageID}
+```
+
+该接口仅管理员可访问，用于查看一次助手回答对应的改写状态、最终来源和分数。
+
+离线检索评测 harness：
+
+```bash
+cd backend
+go test ./internal/rag -run OfflineQueryRewriteEvaluationHarness
+```
+
+Harness 使用固定 fixture、fake RewriteQuery、fake store 和 fake embedding，对比 baseline 原始单查询检索与 rewrite 多查询检索，不依赖真实数据库或外部模型服务。
+
 ## 前端
 
 ```bash

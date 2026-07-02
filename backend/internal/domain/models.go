@@ -155,6 +155,52 @@ func (m *ConversationMessage) BeforeCreate(tx *gorm.DB) error {
 	return nil
 }
 
+type RewriteStatus string
+
+const (
+	RewriteStatusSucceeded RewriteStatus = "succeeded"
+	RewriteStatusDisabled  RewriteStatus = "disabled"
+	RewriteStatusFallback  RewriteStatus = "fallback"
+)
+
+type RetrievalTrace struct {
+	ID                 uuid.UUID                   `json:"id" gorm:"type:uuid;primaryKey"`
+	ProjectID          uuid.UUID                   `json:"project_id" gorm:"type:uuid;not null;index"`
+	ConversationID     uuid.UUID                   `json:"conversation_id" gorm:"type:uuid;not null;index"`
+	AssistantMessageID uuid.UUID                   `json:"assistant_message_id" gorm:"type:uuid;not null;uniqueIndex"`
+	OriginalQuestion   string                      `json:"original_question" gorm:"type:text;not null"`
+	StandaloneQuery    string                      `json:"standalone_query" gorm:"type:text;not null"`
+	KeywordQueries     []string                    `json:"keyword_queries" gorm:"serializer:json;type:jsonb;not null"`
+	SubQuestions       []string                    `json:"sub_questions" gorm:"serializer:json;type:jsonb;not null"`
+	RewriteStatus      RewriteStatus               `json:"rewrite_status" gorm:"not null;index"`
+	RewriteError       string                      `json:"rewrite_error" gorm:"type:text"`
+	QueryHits          []RetrievalTraceQueryHit    `json:"query_hits" gorm:"serializer:json;type:jsonb;not null"`
+	FinalSources       []RetrievalTraceFinalSource `json:"final_sources" gorm:"serializer:json;type:jsonb;not null"`
+	CreatedAt          time.Time                   `json:"created_at"`
+}
+
+func (t *RetrievalTrace) BeforeCreate(tx *gorm.DB) error {
+	if t.ID == uuid.Nil {
+		t.ID = uuid.New()
+	}
+	return nil
+}
+
+type RetrievalTraceQueryHit struct {
+	QueryType  string  `json:"query_type"`
+	QueryText  string  `json:"query_text"`
+	SourceType string  `json:"source_type"`
+	SourceID   string  `json:"source_id"`
+	Rank       int     `json:"rank"`
+	Distance   float64 `json:"distance"`
+}
+
+type RetrievalTraceFinalSource struct {
+	SourceType string  `json:"source_type"`
+	SourceID   string  `json:"source_id"`
+	FinalScore float64 `json:"final_score"`
+}
+
 type ReviewItem struct {
 	ID              uuid.UUID    `json:"id" gorm:"type:uuid;primaryKey"`
 	ProjectID       uuid.UUID    `json:"project_id" gorm:"type:uuid;not null;index"`

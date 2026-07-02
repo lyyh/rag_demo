@@ -266,6 +266,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReviewItem'
+  /admin/retrieval-traces/{assistantMessageID}:
+    get:
+      summary: Get retrieval trace for an assistant message
+      parameters:
+        - $ref: '#/components/parameters/assistantMessageID'
+      responses:
+        '200':
+          description: Retrieval trace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetrievalTrace'
 components:
   securitySchemes:
     bearerAuth:
@@ -289,6 +301,13 @@ components:
         format: uuid
     reviewItemID:
       name: reviewItemID
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    assistantMessageID:
+      name: assistantMessageID
       in: path
       required: true
       schema:
@@ -423,6 +442,12 @@ components:
         - pending
         - approved
         - rejected
+    RewriteStatus:
+      type: string
+      enum:
+        - succeeded
+        - disabled
+        - fallback
     Project:
       type: object
       properties:
@@ -597,4 +622,76 @@ components:
         content:
           type: string
         distance:
+          type: number
+    RetrievalTrace:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        project_id:
+          type: string
+          format: uuid
+        conversation_id:
+          type: string
+          format: uuid
+        assistant_message_id:
+          type: string
+          format: uuid
+        original_question:
+          type: string
+        standalone_query:
+          type: string
+        keyword_queries:
+          type: array
+          items:
+            type: string
+        sub_questions:
+          type: array
+          items:
+            type: string
+        rewrite_status:
+          $ref: '#/components/schemas/RewriteStatus'
+        rewrite_error:
+          type: string
+        query_hits:
+          type: array
+          items:
+            $ref: '#/components/schemas/RetrievalTraceQueryHit'
+        final_sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/RetrievalTraceFinalSource'
+        created_at:
+          type: string
+          format: date-time
+    RetrievalTraceQueryHit:
+      type: object
+      properties:
+        query_type:
+          type: string
+        query_text:
+          type: string
+        source_type:
+          type: string
+          enum:
+            - knowledge_entry
+            - document_chunk
+        source_id:
+          type: string
+        rank:
+          type: integer
+        distance:
+          type: number
+    RetrievalTraceFinalSource:
+      type: object
+      properties:
+        source_type:
+          type: string
+          enum:
+            - knowledge_entry
+            - document_chunk
+        source_id:
+          type: string
+        final_score:
           type: number

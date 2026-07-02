@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestLoadReadsBackendEnvFromRepoRoot(t *testing.T) {
@@ -69,6 +70,46 @@ func TestLoadKeepsExistingEnvironmentValues(t *testing.T) {
 	}
 	if cfg.DashScopeAPIKey != "dashscope-from-env" {
 		t.Fatalf("DashScopeAPIKey = %q", cfg.DashScopeAPIKey)
+	}
+}
+
+func TestLoadReadsQueryRewriteConfig(t *testing.T) {
+	repoRoot := writeBackendEnv(t, "deepseek-from-file", "dashscope-from-file")
+	t.Chdir(repoRoot)
+	setEnv(t, "DEEPSEEK_MODEL", "answer-model")
+	setEnv(t, "QUERY_REWRITE_ENABLED", "false")
+	setEnv(t, "QUERY_REWRITE_MODEL", "rewrite-model")
+	setEnv(t, "QUERY_REWRITE_TIMEOUT_SECONDS", "7")
+
+	cfg := Load()
+
+	if cfg.QueryRewriteEnabled {
+		t.Fatal("QueryRewriteEnabled = true, want false")
+	}
+	if cfg.QueryRewriteModel != "rewrite-model" {
+		t.Fatalf("QueryRewriteModel = %q", cfg.QueryRewriteModel)
+	}
+	if cfg.QueryRewriteTimeout != 7*time.Second {
+		t.Fatalf("QueryRewriteTimeout = %v", cfg.QueryRewriteTimeout)
+	}
+}
+
+func TestLoadDefaultsQueryRewriteModelToAnswerModel(t *testing.T) {
+	repoRoot := writeBackendEnv(t, "deepseek-from-file", "dashscope-from-file")
+	t.Chdir(repoRoot)
+	setEnv(t, "DEEPSEEK_MODEL", "answer-model")
+	unsetEnv(t, "QUERY_REWRITE_MODEL", "QUERY_REWRITE_ENABLED", "QUERY_REWRITE_TIMEOUT_SECONDS")
+
+	cfg := Load()
+
+	if !cfg.QueryRewriteEnabled {
+		t.Fatal("QueryRewriteEnabled = false, want true")
+	}
+	if cfg.QueryRewriteModel != "answer-model" {
+		t.Fatalf("QueryRewriteModel = %q", cfg.QueryRewriteModel)
+	}
+	if cfg.QueryRewriteTimeout != 5*time.Second {
+		t.Fatalf("QueryRewriteTimeout = %v", cfg.QueryRewriteTimeout)
 	}
 }
 

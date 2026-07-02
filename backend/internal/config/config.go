@@ -26,10 +26,15 @@ type Config struct {
 	EmbeddingDimension    int
 	QAMaxDistance         float64
 	RetrievalLimit        int
+	QueryRewriteEnabled   bool
+	QueryRewriteModel     string
+	QueryRewriteTimeout   time.Duration
 }
 
 func Load() Config {
 	loadDotenv()
+
+	deepSeekModel := env("DEEPSEEK_MODEL", "deepseek-chat")
 
 	return Config{
 		HTTPAddr:              env("HTTP_ADDR", ":8080"),
@@ -41,13 +46,16 @@ func Load() Config {
 		AdminPassword:         env("ADMIN_PASSWORD", "admin123456"),
 		DeepSeekAPIKey:        os.Getenv("DEEPSEEK_API_KEY"),
 		DeepSeekBaseURL:       env("DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
-		DeepSeekModel:         env("DEEPSEEK_MODEL", "deepseek-chat"),
+		DeepSeekModel:         deepSeekModel,
 		DashScopeAPIKey:       os.Getenv("DASHSCOPE_API_KEY"),
 		DashScopeEmbeddingURL: env("DASHSCOPE_EMBEDDING_URL", "https://dashscope.aliyuncs.com/compatible-mode/v1/embeddings"),
 		EmbeddingModel:        env("EMBEDDING_MODEL", "text-embedding-v4"),
 		EmbeddingDimension:    intEnv("EMBEDDING_DIMENSION", 1024),
 		QAMaxDistance:         floatEnv("QA_MAX_DISTANCE", 0.35),
 		RetrievalLimit:        intEnv("RETRIEVAL_LIMIT", 5),
+		QueryRewriteEnabled:   boolEnv("QUERY_REWRITE_ENABLED", true),
+		QueryRewriteModel:     env("QUERY_REWRITE_MODEL", deepSeekModel),
+		QueryRewriteTimeout:   durationSecondsEnv("QUERY_REWRITE_TIMEOUT_SECONDS", 5*time.Second),
 	}
 }
 
@@ -91,6 +99,18 @@ func floatEnv(key string, fallback float64) float64 {
 	return parsed
 }
 
+func boolEnv(key string, fallback bool) bool {
+	value := strings.TrimSpace(os.Getenv(key))
+	if value == "" {
+		return fallback
+	}
+	parsed, err := strconv.ParseBool(value)
+	if err != nil {
+		return fallback
+	}
+	return parsed
+}
+
 func durationEnv(key string, fallback time.Duration) time.Duration {
 	value := strings.TrimSpace(os.Getenv(key))
 	if value == "" {
@@ -101,4 +121,16 @@ func durationEnv(key string, fallback time.Duration) time.Duration {
 		return fallback
 	}
 	return parsed
+}
+
+func durationSecondsEnv(key string, fallback time.Duration) time.Duration {
+	value := strings.TrimSpace(os.Getenv(key))
+	if value == "" {
+		return fallback
+	}
+	seconds, err := strconv.Atoi(value)
+	if err != nil || seconds <= 0 {
+		return fallback
+	}
+	return time.Duration(seconds) * time.Second
 }

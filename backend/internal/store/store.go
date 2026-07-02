@@ -39,7 +39,11 @@ func (s *Store) Migrate(ctx context.Context) error {
 		return err
 	}
 
-	return s.db.WithContext(ctx).AutoMigrate(
+	return s.db.WithContext(ctx).AutoMigrate(migratedModels()...)
+}
+
+func migratedModels() []any {
+	return []any{
 		&domain.Project{},
 		&domain.User{},
 		&domain.Document{},
@@ -47,8 +51,9 @@ func (s *Store) Migrate(ctx context.Context) error {
 		&domain.KnowledgeEntry{},
 		&domain.Conversation{},
 		&domain.ConversationMessage{},
+		&domain.RetrievalTrace{},
 		&domain.ReviewItem{},
-	)
+	}
 }
 
 func (s *Store) EnsureAdmin(ctx context.Context, username, password string) error {
@@ -201,6 +206,28 @@ func (s *Store) AppendMessage(ctx context.Context, message domain.ConversationMe
 	return message, err
 }
 
+func (s *Store) AppendMessageWithTrace(ctx context.Context, message domain.ConversationMessage, trace domain.RetrievalTrace) (domain.ConversationMessage, error) {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&message).Error; err != nil {
+			return err
+		}
+
+		trace.ProjectID = message.ProjectID
+		trace.ConversationID = message.ConversationID
+		trace.AssistantMessageID = message.ID
+		normalizeRetrievalTrace(&trace)
+		if err := tx.Create(&trace).Error; err != nil {
+			return err
+		}
+
+		return tx.Model(&domain.Conversation{}).
+			Where("id = ?", message.ConversationID).
+			Update("updated_at", time.Now()).
+			Error
+	})
+	return message, err
+}
+
 func (s *Store) ListMessages(ctx context.Context, projectID, conversationID uuid.UUID) ([]domain.ConversationMessage, error) {
 	var messages []domain.ConversationMessage
 	err := s.db.WithContext(ctx).
@@ -217,6 +244,49 @@ func (s *Store) FindMessagesByIDs(ctx context.Context, projectID, conversationID
 		Order("created_at asc").
 		Find(&messages).Error
 	return messages, err
+}
+
+func (s *Store) FindRetrievalTraceByAssistantMessage(ctx context.Context, assistantMessageID uuid.UUID) (domain.RetrievalTrace, error) {
+	var trace domain.RetrievalTrace
+	err := s.db.WithContext(ctx).
+		Where("assistant_message_id = ?", assistantMessageID).
+		First(&trace).Error
+	return trace, err
+}
+
+func (s *Store) DeleteConversation(ctx context.Context, projectID, conversationID uuid.UUID) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		for _, model := range conversationScopedModelsForDelete() {
+			if err := tx.Where("project_id = ? AND conversation_id = ?", projectID, conversationID).
+				Delete(model).Error; err != nil {
+				return err
+			}
+		}
+		return tx.Where("project_id = ? AND id = ?", projectID, conversationID).
+			Delete(&domain.Conversation{}).Error
+	})
+}
+
+func conversationScopedModelsForDelete() []any {
+	return []any{
+		&domain.RetrievalTrace{},
+		&domain.ConversationMessage{},
+	}
+}
+
+func normalizeRetrievalTrace(trace *domain.RetrievalTrace) {
+	if trace.KeywordQueries == nil {
+		trace.KeywordQueries = []string{}
+	}
+	if trace.SubQuestions == nil {
+		trace.SubQuestions = []string{}
+	}
+	if trace.QueryHits == nil {
+		trace.QueryHits = []domain.RetrievalTraceQueryHit{}
+	}
+	if trace.FinalSources == nil {
+		trace.FinalSources = []domain.RetrievalTraceFinalSource{}
+	}
 }
 
 type SimilarKnowledgeEntry struct {
